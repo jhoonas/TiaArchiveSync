@@ -1,0 +1,19 @@
+{
+    "ExporterBuild": "C:\\Tools\\TiaPortalExport\\bin\\Release\\net48\\TiaPortalExport.exe",
+    "Exporter": "exporter\\TiaArchiveExport.exe",
+    "WorkFolder": "%LOCALAPPDATA%\\TiaArchiveSync",
+    "Markdown": true,
+    "ExportTimeoutMinutes": 60,
+    "BackfillBatchSize": 4,
+    "Projects": [
+        {
+            "Name": "Machine1",
+            "Source": "C:\\Users\\<you>\\<OneDrive folder>\\Machine1",
+            "BackfillFolders": [ "Archive" ],
+            "Repo": "C:\\git\\Machine1",
+            "Remote": "https://bitbucket.org/<workspace>/<repository>.git",
+            "Branch": "main",
+            "Hmi": false
+        }
+    ]
+}
