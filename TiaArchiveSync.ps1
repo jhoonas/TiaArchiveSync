@@ -505,8 +505,10 @@ function Get-ObjectName([string]$Path) {
 
 # One line per changed block, data type, tag table, the hardware, and HMI screen, HMI tag
 # table and other HMI part.
-function Get-ChangeSummary([string]$Repo, [string]$Sub) {
+# $HmiOff: the HMI is not exported (any more); its deleted files are one line, not one per screen.
+function Get-ChangeSummary([string]$Repo, [string]$Sub, [bool]$HmiOff = $false) {
     $lines = @()
+    $hmiGone = $false
     $scope = '.'
     $prefix = ''
     if ($Sub) { $scope = $Sub; $prefix = ($Sub.TrimEnd('/', '\') -replace '\\', '/') + '/' }
@@ -518,6 +520,7 @@ function Get-ChangeSummary([string]$Repo, [string]$Sub) {
         $code = $cols[0].Substring(0, 1)
         $path = $cols[$cols.Count - 1]
         if ($prefix -and $path.StartsWith($prefix)) { $path = $path.Substring($prefix.Length) }
+        if ($HmiOff -and $code -eq 'D' -and $path.StartsWith('HMI/')) { $hmiGone = $true; continue }
         $obj = Get-ObjectName $path
         if (-not $obj) { continue }
         if ($code -eq 'R') {
@@ -529,6 +532,7 @@ function Get-ChangeSummary([string]$Repo, [string]$Sub) {
         $line = '  {0,-8} {1}' -f $words[$code], $obj
         if ($seen.Add($line)) { $lines += $line }   # an HMI tag table has two files
     }
+    if ($hmiGone) { $lines += '  deleted  HMI (the HMI is no longer exported)' }
     return , $lines
 }
 
@@ -592,19 +596,22 @@ only real changes show up. Know-how protected blocks are listed in index.csv but
 "@
         [IO.File]::WriteAllText($readme, ($r -replace "`r?`n", "`r`n"), $Utf8NoBom)
     }
-    # With the HMI export, the README gets a line about the HMI folder (also an existing README).
+    # With the HMI export, the README gets a line about the HMI folder (also an existing README);
+    # when the HMI export is switched off again, the line is removed.
+    $hmiLine = "- ``HMI/``: the WinCC Unified HMI: screens with their items, tag connections and scripts`r`n" +
+               "  (JSON), HMI tag tables (TIA Portal's own export), alarms and the other HMI settings"
+    $text = [IO.File]::ReadAllText($readme)
     if ($P.Hmi) {
-        $text = [IO.File]::ReadAllText($readme)
         if (-not $text.Contains('- `HMI/`')) {
-            $line = "- ``HMI/``: the WinCC Unified HMI: screens with their items, tag connections and scripts`r`n" +
-                    "  (JSON), HMI tag tables (TIA Portal's own export), alarms and the other HMI settings"
             $at = $text.IndexOf('- `Hardware.aml`')
             $eol = -1
             if ($at -ge 0) { $eol = $text.IndexOf("`n", $at) }
-            if ($eol -ge 0) { $text = $text.Insert($eol + 1, $line + "`r`n") }
-            else { $text = $text.TrimEnd() + "`r`n`r`n" + $line + "`r`n" }
+            if ($eol -ge 0) { $text = $text.Insert($eol + 1, $hmiLine + "`r`n") }
+            else { $text = $text.TrimEnd() + "`r`n`r`n" + $hmiLine + "`r`n" }
             [IO.File]::WriteAllText($readme, $text, $Utf8NoBom)
         }
+    } elseif ($text.Contains($hmiLine + "`r`n") -and -not (Test-Path -LiteralPath (Join-Path $ExportDir 'HMI'))) {
+        [IO.File]::WriteAllText($readme, $text.Replace($hmiLine + "`r`n", ''), $Utf8NoBom)
     }
     # Since TiaPortalExport also draws FBD networks (Markdown/diagrams), the README says so.
     if (Test-Path -LiteralPath (Join-Path $ExportDir 'Markdown\diagrams')) {
@@ -662,7 +669,7 @@ only real changes show up. Know-how protected blocks are listed in index.csv but
         $msg.Add('change; the differences come from the export.')
         $msg.Add('')
     }
-    $changes = Get-ChangeSummary $repo $sub
+    $changes = Get-ChangeSummary $repo $sub (-not $P.Hmi)
     $what = 'blocks, data types, tag tables or hardware'
     if ($P.Hmi) { $what = 'blocks, data types, tag tables, hardware or HMI' }
     if ($firstCommit) {

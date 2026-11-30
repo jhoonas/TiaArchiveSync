@@ -147,6 +147,10 @@ Switching it on for a machine that already has a history:
    sync.cmd -Reexport -Project Machine1
    ```
 
+Switching it off again works the same way: `"Hmi": false`, then `-Reexport`. That commit
+removes `HMI/` (one line "deleted HMI" in the commit message); the history keeps the HMI of
+the earlier commits.
+
 The HMI adds about 10 minutes per HMI device with a couple of hundred screens to each
 archive. WinCC Unified PC runtimes and Unified Comfort Panels (MTP...) are exported; classic
 HMI devices (Comfort/Advanced panels with WinCC Comfort/Advanced) are not. TIA Portal's
